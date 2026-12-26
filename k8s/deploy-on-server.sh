@@ -91,10 +91,9 @@ if command -v docker &> /dev/null; then
     sudo docker save shreepoojaghar-backend:latest | sudo k3s ctr images import -
     sudo docker save shreepoojaghar-frontend:latest | sudo k3s ctr images import -
 
-    echo "🧹 Pruning unused K3s & Docker images to free disk space..."
-    sudo k3s crictl rmi --prune || true
-    sudo docker builder prune -af || true
-    sudo docker image prune -f || true
+    echo "🧹 Freeing Docker disk space (K3s already has its own copy)..."
+    sudo docker rmi shreepoojaghar-backend:latest shreepoojaghar-frontend:latest 2>/dev/null || true
+    sudo docker system prune -af || true
 elif command -v nerdctl &> /dev/null; then
     echo "🔨 Building with nerdctl directly in k3s containerd..."
     sudo nerdctl -n k8s.io build -t shreepoojaghar-backend:latest ./backend
@@ -117,6 +116,9 @@ $KCTL wait --namespace shree-pooja --for=condition=ready pod -l app=postgres --t
 $KCTL wait --namespace shree-pooja --for=condition=ready pod -l app=redis --timeout=180s || true
 $KCTL wait --namespace shree-pooja --for=condition=ready pod -l app=backend --timeout=240s || true
 $KCTL wait --namespace shree-pooja --for=condition=ready pod -l app=frontend --timeout=180s || true
+
+echo "🧹 Pruning old unused K3s images after rollout..."
+sudo k3s crictl rmi --prune || true
 
 echo "=================================================="
 echo "🎉 DEPLOYMENT COMPLETE!"
