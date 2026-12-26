@@ -73,6 +73,12 @@ if ! command -v docker &> /dev/null && ! command -v nerdctl &> /dev/null; then
 fi
 
 # 3. Build backend and frontend images
+echo "🧹 Cleaning old Docker build cache to prevent disk full..."
+if command -v docker &> /dev/null; then
+    sudo docker builder prune -af || true
+    sudo docker image prune -f || true
+fi
+
 echo "📦 Building container images locally..."
 if command -v docker &> /dev/null; then
     echo "🔨 Building backend image..."
@@ -84,6 +90,11 @@ if command -v docker &> /dev/null; then
     echo "📥 Importing images directly into K3s containerd..."
     sudo docker save shreepoojaghar-backend:latest | sudo k3s ctr images import -
     sudo docker save shreepoojaghar-frontend:latest | sudo k3s ctr images import -
+
+    echo "🧹 Pruning unused K3s & Docker images to free disk space..."
+    sudo k3s crictl rmi --prune || true
+    sudo docker builder prune -af || true
+    sudo docker image prune -f || true
 elif command -v nerdctl &> /dev/null; then
     echo "🔨 Building with nerdctl directly in k3s containerd..."
     sudo nerdctl -n k8s.io build -t shreepoojaghar-backend:latest ./backend
@@ -93,6 +104,9 @@ fi
 # 4. Apply manifests to K3s
 echo "☸️ Applying Kubernetes manifests to K3s..."
 $KCTL apply -k k8s/
+
+echo "🧹 Cleaning up old Completed/Failed pods..."
+$KCTL delete pod -n shree-pooja --field-selector=status.phase!=Running 2>/dev/null || true
 
 echo "🔄 Restarting pods to pick up any updated images..."
 $KCTL rollout restart deployment/backend-deployment -n shree-pooja 2>/dev/null || true
